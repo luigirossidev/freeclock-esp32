@@ -1,0 +1,22 @@
+#pragma once
+#define TIMEDB_SUNDAY           "Domenica"
+#define TIMEDB_MONDAY           "Lunedi'"
+#define TIMEDB_TUESDAY          "Martedi'"
+#define TIMEDB_WEDNESDAY        "Mercoledi'"
+#define TIMEDB_THURSDAY         "Giovedi'"
+#define TIMEDB_FRIDAY           "Venerdi'"
+#define TIMEDB_SATURDAY         "Sabato"
+
+#define TIMEDB_JAN           "Gennaio"
+#define TIMEDB_FEB           "Febbraio"
+#define TIMEDB_MAR           "Marzo"
+#define TIMEDB_APR           "Aprile"
+#define TIMEDB_MAY           "Maggio"
+#define TIMEDB_JUNE          "Giugno"
+#define TIMEDB_JULY          "Luglio"
+#define TIMEDB_AUG           "Agosto"
+#define TIMEDB_SEP           "Settembre"
+#define TIMEDB_OCT           "Ottobre"
+#define TIMEDB_NOV           "Novembre"
+#define TIMEDB_DEC           "Dicembre"
+
