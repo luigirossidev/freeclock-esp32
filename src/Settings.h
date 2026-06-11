@@ -12,8 +12,8 @@
 #pragma once
 #include <Arduino.h>
 
-const char FIRMWARE_VERSION[] = "2.0.10";     // Version showed in mobile app
-const int  FIRMWARE_CODE      = 11;           // Integer for OTA (increment in each version)
+const char FIRMWARE_VERSION[] = "2.0.11";     // Version showed in mobile app
+const int  FIRMWARE_CODE      = 12;           // Integer for OTA (increment in each version)
 
 boolean SERIALDEBUG_ENABLED = true;         // Enable messages on serial monitor
 

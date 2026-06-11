@@ -546,6 +546,9 @@ void bleConfigInit() {
 
     NimBLEDevice::init(bleDeviceName);
     NimBLEDevice::setMTU(517);
+    // Massima potenza TX: con WiFi attivo la coesistenza radio degrada
+    // l'advertising e iOS fatica ad agganciare il dispositivo
+    NimBLEDevice::setPower(9); // dBm (API NimBLE 2.x)
 
     // No BLE-level security — authentication is handled at app level via AUTH characteristic
 
