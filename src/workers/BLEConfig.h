@@ -14,6 +14,7 @@
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <vector>
 #include <esp_mac.h>
 #include "FileMemorySettings.h"
 #include "../Settings.h"
@@ -93,6 +94,20 @@ String getEncryptionType(wifi_auth_mode_t authMode) {
 
 // ==================== WiFi Scan ====================
 
+// Protocollo risultati (caratteristica WIFI_SCAN, via notify):
+//   {"n":[{"s":ssid,"r":rssi,"e":enc},...],"i":<blocco>,"c":<totale blocchi>}
+// Ogni blocco sta in una notifica (MTU-3 byte). I blocchi vengono inviati in
+// ordine inverso (c-1 ... 0): il blocco 0, con le reti più forti, arriva per
+// ultimo, così le app che non conoscono "i"/"c" mostrano comunque le migliori.
+
+#define WIFI_SCAN_MAX_NETWORKS 40
+
+struct ScannedNetwork {
+    String ssid;
+    int32_t rssi;
+    String enc;
+};
+
 void performWiFiScan() {
     if (wifiScanChar == nullptr) return;
 
@@ -104,49 +119,64 @@ void performWiFiScan() {
         n = 0;
     }
 
-    // Il JSON deve stare in UNA notifica: oltre MTU-3 byte viene troncato,
-    // l'app non riesce a fare il parse e la scansione resta in attesa.
-    // Con MTU basso (es. iOS 185) o molte reti vicine accadeva spesso.
+    // Reti ordinate per RSSI (ordine del driver): niente nascoste né SSID duplicati
+    std::vector<ScannedNetwork> found;
+    for (int i = 0; i < n && found.size() < WIFI_SCAN_MAX_NETWORKS; i++) {
+        String ssid = WiFi.SSID(i);
+        if (ssid.length() == 0) continue;
+        bool dup = false;
+        for (const auto& f : found) {
+            if (f.ssid == ssid) { dup = true; break; }
+        }
+        if (dup) continue;
+        found.push_back({ssid, WiFi.RSSI(i), getEncryptionType(WiFi.encryptionType(i))});
+    }
+    WiFi.scanDelete();
+
     size_t budget = (_bleMtu > 3 ? _bleMtu - 3 : 20);
     if (budget > 512) budget = 512;  // limite massimo di un attributo BLE
 
+    // Suddivisione in blocchi che stanno ciascuno in una notifica
+    std::vector<String> chunks;
     JsonDocument doc;
-    JsonArray networks = doc["n"].to<JsonArray>();
-    int added = 0;
-
-    // I risultati arrivano ordinati per RSSI: si tengono i più forti
-    for (int i = 0; i < n && added < 15; i++) {
-        String ssid = WiFi.SSID(i);
-        if (ssid.length() == 0) continue;  // rete nascosta
-
-        // Salta duplicati (stesso SSID su più AP / bande)
-        bool dup = false;
-        for (JsonVariant existing : networks) {
-            if (ssid == existing["s"].as<const char*>()) { dup = true; break; }
+    size_t idx = 0;
+    while (true) {
+        doc.clear();
+        JsonArray arr = doc["n"].to<JsonArray>();
+        doc["i"] = 99;  // segnaposto a due cifre per misurare la dimensione finale
+        doc["c"] = 99;
+        while (idx < found.size()) {
+            JsonObject net = arr.add<JsonObject>();
+            net["s"] = found[idx].ssid;
+            net["r"] = found[idx].rssi;
+            net["e"] = found[idx].enc;
+            if (measureJson(doc) > budget) {
+                arr.remove(arr.size() - 1);
+                if (arr.size() == 0) idx++;  // da sola non entra (MTU minimo): si scarta
+                break;
+            }
+            idx++;
         }
-        if (dup) continue;
-
-        JsonObject net = networks.add<JsonObject>();
-        net["s"] = ssid;
-        net["r"] = WiFi.RSSI(i);
-        net["e"] = getEncryptionType(WiFi.encryptionType(i));
-
-        if (measureJson(doc) > budget) {
-            networks.remove(networks.size() - 1);
-            break;
+        if (arr.size() > 0) {
+            String part;
+            serializeJson(arr, part);
+            chunks.push_back(part);
         }
-        added++;
+        if (idx >= found.size() || chunks.size() >= 99) break;
+    }
+    if (chunks.empty()) chunks.push_back("[]");
+
+    int total = chunks.size();
+    for (int c = total - 1; c >= 0; c--) {
+        String json = "{\"n\":" + chunks[c] + ",\"i\":" + String(c) + ",\"c\":" + String(total) + "}";
+        wifiScanChar->setValue(json.c_str());
+        wifiScanChar->notify();
+        if (c > 0) delay(30);  // lascia svuotare i buffer dello stack BLE
     }
 
-    WiFi.scanDelete();
-
-    String json;
-    serializeJson(doc, json);
-    wifiScanChar->setValue(json.c_str());
-    wifiScanChar->notify();
-
     Serial.println("BLE: WiFi scan complete, found " + String(n) + " networks, sent " +
-                   String(added) + " (" + String(json.length()) + "/" + String(budget) + " bytes)");
+                   String(found.size()) + " in " + String(total) + " chunks (max " +
+                   String(budget) + " bytes)");
 }
 
 // ==================== Callback Classes ====================
