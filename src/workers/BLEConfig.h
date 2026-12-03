@@ -41,6 +41,7 @@
 // State flags
 static bool _bleNeedsReconnect = false;
 static bool _bleNeedsScan = false;
+static uint16_t _bleMtu = 23;  // MTU negoziato con il client connesso
 static bool _bleNeedsTimezoneUpdate = false;
 static bool _bleNeedsOTAUpdate = false;
 static bool _bleNeedsBrandPreview = false;
@@ -98,18 +99,43 @@ void performWiFiScan() {
     WiFi.disconnect(false);  // ensure driver is not busy connecting
     delay(100);
     int n = WiFi.scanNetworks(false, false);
+    if (n < 0) {
+        Serial.println("BLE: WiFi scan failed (" + String(n) + ")");
+        n = 0;
+    }
+
+    // Il JSON deve stare in UNA notifica: oltre MTU-3 byte viene troncato,
+    // l'app non riesce a fare il parse e la scansione resta in attesa.
+    // Con MTU basso (es. iOS 185) o molte reti vicine accadeva spesso.
+    size_t budget = (_bleMtu > 3 ? _bleMtu - 3 : 20);
+    if (budget > 512) budget = 512;  // limite massimo di un attributo BLE
 
     JsonDocument doc;
     JsonArray networks = doc["n"].to<JsonArray>();
+    int added = 0;
 
-    // Limit to fit in 512 bytes BLE characteristic
-    int maxNetworks = (n > 15) ? 15 : n;
+    // I risultati arrivano ordinati per RSSI: si tengono i più forti
+    for (int i = 0; i < n && added < 15; i++) {
+        String ssid = WiFi.SSID(i);
+        if (ssid.length() == 0) continue;  // rete nascosta
 
-    for (int i = 0; i < maxNetworks; i++) {
+        // Salta duplicati (stesso SSID su più AP / bande)
+        bool dup = false;
+        for (JsonVariant existing : networks) {
+            if (ssid == existing["s"].as<const char*>()) { dup = true; break; }
+        }
+        if (dup) continue;
+
         JsonObject net = networks.add<JsonObject>();
-        net["s"] = WiFi.SSID(i);
+        net["s"] = ssid;
         net["r"] = WiFi.RSSI(i);
         net["e"] = getEncryptionType(WiFi.encryptionType(i));
+
+        if (measureJson(doc) > budget) {
+            networks.remove(networks.size() - 1);
+            break;
+        }
+        added++;
     }
 
     WiFi.scanDelete();
@@ -119,7 +145,8 @@ void performWiFiScan() {
     wifiScanChar->setValue(json.c_str());
     wifiScanChar->notify();
 
-    Serial.println("BLE: WiFi scan complete, found " + String(n) + " networks");
+    Serial.println("BLE: WiFi scan complete, found " + String(n) + " networks, sent " +
+                   String(added) + " (" + String(json.length()) + "/" + String(budget) + " bytes)");
 }
 
 // ==================== Callback Classes ====================
@@ -515,12 +542,19 @@ class MelodyCallbacks : public NimBLECharacteristicCallbacks {
 
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo) override {
-        Serial.println("BLE: Client connected");
+        _bleMtu = connInfo.getMTU();
+        Serial.println("BLE: Client connected, MTU " + String(_bleMtu));
+    }
+
+    void onMTUChange(uint16_t MTU, NimBLEConnInfo& connInfo) override {
+        _bleMtu = MTU;
+        Serial.println("BLE: MTU changed to " + String(MTU));
     }
 
     void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
         Serial.println("BLE: Client disconnected, restarting advertising");
         _authenticated = false;
+        _bleMtu = 23;
         NimBLEDevice::getAdvertising()->start();
     }
 };
