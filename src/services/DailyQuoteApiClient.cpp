@@ -30,37 +30,49 @@ void DailyQuoteApiClient::updateDailyQuote() {
     cachedDate = todayDate;
     cachedLang = lang;
   }
-  HTTPClient http;
-  WiFiClientSecure secureClient;
-  secureClient.setInsecure();
-
-  // https://freeclock.matesemakers.it/api/daily/quote
-  String apiGetData = myWebAppUrl + "/api/daily/quote?lang=" + lang;
-
-  Serial.println("Getting Daily Quote Data");
-  Serial.println(apiGetData);
-
-  if (apiGetData.startsWith("https")) {
-    http.begin(secureClient, apiGetData);
-  } else {
-    http.begin(apiGetData);
-  }
-  http.setTimeout(15000);
-  int httpCode = http.GET();
-
+  // https://freeclock.matesemakers.it/api/daily/quote/{lang}
+  // Se per la lingua scelta non ci sono contenuti (404) si ripiega sull'URL
+  // senza lingua: il portale usa l'italiano, i server meno recenti lo supportano.
+  String baseUrl = myWebAppUrl + "/api/daily/quote";
+  String apiGetData = baseUrl + "/" + lang;
   String result = "";
 
-  if (httpCode > 0) {  // checks for connection
+  for (int attempt = 0; attempt < 2; attempt++) {
+    HTTPClient http;
+    WiFiClientSecure secureClient;
+    secureClient.setInsecure();
+
+    Serial.println("Getting Daily Quote Data");
+    Serial.println(apiGetData);
+
+    if (apiGetData.startsWith("https")) {
+      http.begin(secureClient, apiGetData);
+    } else {
+      http.begin(apiGetData);
+    }
+    http.setTimeout(15000);
+    int httpCode = http.GET();
+
+    if (httpCode <= 0) {  // connection failed
+      http.end();
+      cachedDate = 0;
+      Serial.println("connection for daily quote data failed: " + String(apiGetData));
+      Serial.println();
+      return;
+    }
+
     Serial.printf("[HTTP] GET... code: %d\n", httpCode);
-    if(httpCode == HTTP_CODE_OK) {
+    if (httpCode == HTTP_CODE_OK) {
       result = http.getString();
     }
     http.end();
-  } else {
-    cachedDate = 0;
-    Serial.println("connection for daily quote data failed: " + String(apiGetData));
-    Serial.println();
-    return;
+
+    if (httpCode == HTTP_CODE_NOT_FOUND && attempt == 0) {
+      Serial.println("No daily quote for language '" + lang + "', using default");
+      apiGetData = baseUrl;
+      continue;
+    }
+    break;
   }
 
   // Validate and extract JSON
