@@ -149,6 +149,10 @@ void setup()
     // Start Memory Settings
     initConfigurations();
     loadConfigurations();
+    if (!setLanguage(config.lang)) {
+        Serial.println("Unknown language '" + config.lang + "', using default");
+        config.lang = default_LANGUAGE;
+    }
 
     // Set services based on memory configuration
     weatherClient.setApiKey(config.WAPIKEY);
@@ -289,6 +293,15 @@ void loop() {
             PDisplay.enableClockMode = true;
             P.displayReset(0);
             Serial.println("General settings applied immediately");
+        }
+
+        // Cambio lingua del display: le stringhe cambiano subito, i dati
+        // tradotti dai servizi (meteo, frase, indovinello) vengono riscaricati
+        if (bleConfigNeedsLanguageUpdate()) {
+            bleConfigClearLanguageUpdate();
+            setLanguage(config.lang);
+            lastEpoch = 0;  // forza il refresh dei dati al prossimo ciclo
+            Serial.println("Display language set to: " + config.lang);
         }
 
         // Preview immediato del brand message aggiornato via BLE

@@ -14,6 +14,7 @@ class DailyQuoteApiClient {
     String dailyQuote = "";
     String myWebAppUrl = "";
     int cachedDate = 0;  // YYYYMMDD format
+    String cachedLang = "";  // language of the cached content
   
   public:
     DailyQuoteApiClient(String WebAppUrl);

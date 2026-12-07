@@ -61,20 +61,20 @@ public:
         }
         msg += temperature + getTempSymbol() + "  ";
         if (config.SHOW_HIGHLOW) {
-            msg += OPENWEATHER_HIGHLOW + weatherClient.getHigh(0) + "/" + weatherClient.getLow(0) + " " + getTempSymbol() + "  ";
+            msg += tr->OPENWEATHER_HIGHLOW + weatherClient.getHigh(0) + "/" + weatherClient.getLow(0) + " " + getTempSymbol() + "  ";
         }
         if (config.SHOW_CONDITION) {
             msg += description + "  ";
         }
         if (config.SHOW_HUMIDITY) {
-            msg += OPENWEATHER_HUMIDITY + weatherClient.getHumidityRounded(0) + "%  ";
+            msg += tr->OPENWEATHER_HUMIDITY + weatherClient.getHumidityRounded(0) + "%  ";
         }
         if (config.SHOW_WIND) {
-            msg += OPENWEATHER_WIND + weatherClient.getDirectionText(0) + " @ " + weatherClient.getWindRounded(0) + " " + getSpeedSymbol() + "  ";
+            msg += tr->OPENWEATHER_WIND + weatherClient.getDirectionText(0) + " @ " + weatherClient.getWindRounded(0) + " " + getSpeedSymbol() + "  ";
         }
         //line to show barometric pressure
         if (config.SHOW_PRESSURE) {
-            msg += OPENWEATHER_PRESSURE + weatherClient.getPressure(0) + getPressureSymbol() + "  ";
+            msg += tr->OPENWEATHER_PRESSURE + weatherClient.getPressure(0) + getPressureSymbol() + "  ";
         }
         return msg;
     }

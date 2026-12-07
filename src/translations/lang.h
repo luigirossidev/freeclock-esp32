@@ -1,18 +1,38 @@
 #pragma once
+#include <Arduino.h>
 
-// To Add New language, clone it folder, translate strings, and edit define below
-#define LANG_IT true                        // Italian Language: edit to LANG_EN for English
+// Display language, selectable at runtime (BLE "General" characteristic, key "lang").
+// To add a new language: add a Strings table in lang.cpp and register it in LANGUAGES[].
+// Display font is ASCII only: use plain letters (e.g. "Lunedi'" instead of accented chars).
 
-#ifdef LANG_IT
-    // Italian translation
-    #include "it/tr_main.h"
-    #include "it/tr_openweather.h"
-    #include "it/tr_timedb.h"
-#endif
+struct Strings {
+    const char* code;                 // ISO 639-1 code, also sent to OpenWeatherMap (&lang=)
 
-#ifdef LANG_EN
-    // English translation
-    #include "en/tr_main.h"
-    #include "en/tr_openweather.h"
-    #include "en/tr_timedb.h"
-#endif
+    // Main
+    const char* MAIN_POWERONMSG;      // max 5 letters
+    const char* NEWS_TITLEMSG;
+    const char* QUOTE_TITLEMSG;
+    const char* QUIZ_TITLEMSG;
+    const char* QUIZ_SOLUTIONMSG;
+    const char* QUIZ_SOLUTION_NONE_MSG;
+
+    // Weather
+    const char* OPENWEATHER_HIGHLOW;
+    const char* OPENWEATHER_HUMIDITY;
+    const char* OPENWEATHER_WIND;
+    const char* OPENWEATHER_PRESSURE;
+    const char* WIND_DIRECTIONS[16];  // N, NNE, NE, ... clockwise in 22.5 degree steps
+
+    // Calendar
+    const char* DAYS[7];              // Sunday first (TimeLib weekday() 1..7)
+    const char* MONTHS[12];           // January first
+};
+
+// Currently active strings (never null: defaults to Italian)
+extern const Strings* tr;
+
+// Activate a language by code. Unknown codes fall back to Italian; returns false in that case.
+bool setLanguage(const String& code);
+
+// True if the code matches a built-in language
+bool isSupportedLanguage(const String& code);

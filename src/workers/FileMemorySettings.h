@@ -50,6 +50,7 @@ struct Config {
 	char WIFI_SSID[64];
 	char WIFI_PASSWORD[64];
 	uint32_t blePinCode;
+	String lang;
 };
 
 Config config;   
@@ -124,6 +125,7 @@ void loadConfigurations() {
 	strlcpy(config.WIFI_SSID, doc["WIFI_SSID"] | default_WIFI_SSID, sizeof(config.WIFI_SSID));
 	strlcpy(config.WIFI_PASSWORD, doc["WIFI_PASSWORD"] | default_WIFI_PASSWORD, sizeof(config.WIFI_PASSWORD));
 	config.blePinCode = doc["blePinCode"] | default_BLE_PIN;
+	config.lang = doc["lang"] | default_LANGUAGE;
 
 	// Close the file (File's destructor doesn't close the file)
   	configFile.close();
@@ -183,6 +185,7 @@ void writeConfigurations() {
 	doc["WIFI_SSID"]		= config.WIFI_SSID;
 	doc["WIFI_PASSWORD"]	= config.WIFI_PASSWORD;
 	doc["blePinCode"]		= config.blePinCode;
+	doc["lang"]				= config.lang;
 
   	// Serialize JSON to file
   	if (serializeJson(doc, file) == 0) {

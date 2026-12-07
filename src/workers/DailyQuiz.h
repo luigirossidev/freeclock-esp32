@@ -18,16 +18,16 @@ public:
 
     String getQuizText(DailyQuizApiClient &dailyQuizClient){
         String msg;
-        msg += QUIZ_TITLEMSG;
+        msg += tr->QUIZ_TITLEMSG;
         msg += ": " + dailyQuizClient.getDailyQuiz() + " ";
 
-        msg += QUIZ_SOLUTIONMSG;
+        msg += tr->QUIZ_SOLUTIONMSG;
         int currentHour = hour();
         if (currentHour >= config.quizHour){
             msg += ": " + dailyQuizClient.getDailyQuizSolution() + " ";
         }else{
             msg += ": ";
-            msg += QUIZ_SOLUTION_NONE_MSG;
+            msg += tr->QUIZ_SOLUTION_NONE_MSG;
             msg += String(config.quizHour) + " ";
         }
         

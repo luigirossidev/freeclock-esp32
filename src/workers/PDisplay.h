@@ -129,7 +129,7 @@ public:
                         // Pacman 1 e 2 effect
                         P.setSpriteData(sprite[15].data, sprite[15].width, sprite[15].frames, sprite[9].data, sprite[9].width, sprite[9].frames);
                         displayMode = nextDisplayMode(displayMode);
-                        safeSetMesg(MAIN_POWERONMSG);
+                        safeSetMesg(tr->MAIN_POWERONMSG);
                         break;
                     }
 
@@ -469,7 +469,7 @@ public:
                     // Pacman 1 e 2 effect
                     P.setSpriteData(sprite[15].data, sprite[15].width, sprite[15].frames, sprite[9].data, sprite[9].width, sprite[9].frames);
                     displayMode = 1;
-                    safeSetMesg(MAIN_POWERONMSG);
+                    safeSetMesg(tr->MAIN_POWERONMSG);
                     break;
                 }
 

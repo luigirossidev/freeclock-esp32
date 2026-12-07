@@ -15,6 +15,7 @@ class DailyQuizApiClient {
     String dailyQuizSolution = "";
     String myWebAppUrl = "";
     int cachedDate = 0;  // YYYYMMDD format
+    String cachedLang = "";  // language of the cached content
   
   public:
     DailyQuizApiClient(String WebAppUrl);

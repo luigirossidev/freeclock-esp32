@@ -18,7 +18,7 @@ public:
 
     String getNewsText(NewsApiClient &newsClient){
         String msg;
-        msg += NEWS_TITLEMSG;
+        msg += tr->NEWS_TITLEMSG;
         msg += " " + config.newsSource + ": " + newsClient.getTitle(newsIndex) + " ";
         // max 10 news
         newsIndex += 1;

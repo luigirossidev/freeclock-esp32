@@ -40,7 +40,7 @@ void OpenWeatherMapClient::updateWeather() {
   WiFiClientSecure secureClient;
   secureClient.setInsecure();
 
-  String apiGetData = "https://" + String(servername) + "/data/2.5/group?id=" + myCityIDs + "&units=" + units + "&cnt=1&APPID=" + myApiKey + "&lang=" + OPENWEATHER_LANG;
+  String apiGetData = "https://" + String(servername) + "/data/2.5/group?id=" + myCityIDs + "&units=" + units + "&cnt=1&APPID=" + myApiKey + "&lang=" + String(tr->code);
 
   Serial.println("Getting Weather Data");
   Serial.println(apiGetData);
@@ -230,8 +230,7 @@ String OpenWeatherMapClient::getDirectionRounded(int index)
 String OpenWeatherMapClient::getDirectionText(int index) {
   int num = getDirectionRounded(index).toInt();
   int val = floor((num / 22.5) + 0.5);
-  String arr[] = {"N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"};
-  return arr[(val % 16)];
+  return String(tr->WIND_DIRECTIONS[val % 16]);
 }
 
 String OpenWeatherMapClient::getWindRounded(int index) {

@@ -1,5 +1,6 @@
 #include "DailyQuoteApiClient.h"
 #include <TimeLib.h>
+#include "translations/lang.h"
 
 DailyQuoteApiClient::DailyQuoteApiClient(String WebAppUrl){
     // Constructor
@@ -21,18 +22,20 @@ void DailyQuoteApiClient::updateDailyQuote() {
     return;
   }
   int todayDate = year() * 10000 + month() * 100 + day();  // YYYYMMDD
-  if (todayDate == cachedDate && callOnceDay == true){
+  String lang = tr->code;
+  if (todayDate == cachedDate && lang == cachedLang && callOnceDay == true){
     Serial.println("Api already called this day.");
     return; // api must call once a day
   }else{
     cachedDate = todayDate;
+    cachedLang = lang;
   }
   HTTPClient http;
   WiFiClientSecure secureClient;
   secureClient.setInsecure();
 
   // https://freeclock.matesemakers.it/api/daily/quote
-  String apiGetData = myWebAppUrl + "/api/daily/quote";
+  String apiGetData = myWebAppUrl + "/api/daily/quote?lang=" + lang;
 
   Serial.println("Getting Daily Quote Data");
   Serial.println(apiGetData);

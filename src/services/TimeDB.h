@@ -29,34 +29,13 @@ SOFTWARE.
 namespace TimeFormat {
 
     inline String getDayName() {
-        switch (weekday()) {
-            case 1: return TIMEDB_SUNDAY;
-            case 2: return TIMEDB_MONDAY;
-            case 3: return TIMEDB_TUESDAY;
-            case 4: return TIMEDB_WEDNESDAY;
-            case 5: return TIMEDB_THURSDAY;
-            case 6: return TIMEDB_FRIDAY;
-            case 7: return TIMEDB_SATURDAY;
-            default: return "";
-        }
+        int d = weekday();  // 1 = Sunday
+        return (d >= 1 && d <= 7) ? String(tr->DAYS[d - 1]) : String("");
     }
 
     inline String getMonthName() {
-        switch (month()) {
-            case 1:  return TIMEDB_JAN;
-            case 2:  return TIMEDB_FEB;
-            case 3:  return TIMEDB_MAR;
-            case 4:  return TIMEDB_APR;
-            case 5:  return TIMEDB_MAY;
-            case 6:  return TIMEDB_JUNE;
-            case 7:  return TIMEDB_JULY;
-            case 8:  return TIMEDB_AUG;
-            case 9:  return TIMEDB_SEP;
-            case 10: return TIMEDB_OCT;
-            case 11: return TIMEDB_NOV;
-            case 12: return TIMEDB_DEC;
-            default: return "";
-        }
+        int m = month();    // 1 = January
+        return (m >= 1 && m <= 12) ? String(tr->MONTHS[m - 1]) : String("");
     }
 
     inline String getAmPm() {

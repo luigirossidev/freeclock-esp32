@@ -12,8 +12,8 @@
 #pragma once
 #include <Arduino.h>
 
-const char FIRMWARE_VERSION[] = "2.0.11";     // Version showed in mobile app
-const int  FIRMWARE_CODE      = 12;           // Integer for OTA (increment in each version)
+const char FIRMWARE_VERSION[] = "2.1.0";     // Version showed in mobile app
+const int  FIRMWARE_CODE      = 13;           // Integer for OTA (increment in each version)
 
 boolean SERIALDEBUG_ENABLED = true;         // Enable messages on serial monitor
 
@@ -72,6 +72,7 @@ boolean SERIALDEBUG_ENABLED = true;         // Enable messages on serial monitor
     int default_SERVICES_DATA_REFRESH = 15;                     // Time in minutes between data refresh (default 15 minutes)
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////// TIME AND WEATHER
+    String default_LANGUAGE = "it";                                    // Display language: "it", "en", "es" (selectable from the app)
     String default_TIMEZONE = "CET-1CEST,M3.5.0,M10.5.0/3";      // POSIX Timezone string (Europe/Rome). L'app invia direttamente la stringa POSIX.
     boolean default_IS_24HOUR = true;                           // 23:00 millitary 24 hour clock
     boolean default_IS_PM = false;                              // Show PM indicator on Clock when in AM/PM mode

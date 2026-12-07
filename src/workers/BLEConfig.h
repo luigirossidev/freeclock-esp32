@@ -18,6 +18,7 @@
 #include <esp_mac.h>
 #include "FileMemorySettings.h"
 #include "../Settings.h"
+#include "translations/lang.h"
 
 // Service UUID
 #define BLE_SERVICE_UUID          "FC000001-1234-5678-9ABC-DEFF0EEC10C0"
@@ -47,6 +48,7 @@ static bool _bleNeedsTimezoneUpdate = false;
 static bool _bleNeedsOTAUpdate = false;
 static bool _bleNeedsBrandPreview = false;
 static bool _bleNeedsGeneralUpdate = false;
+static bool _bleNeedsLanguageUpdate = false;
 #ifdef ENABLE_MELODY
 static volatile bool _bleNeedsMelodyPlay = false;
 static MelodyRequest _pendingMelodyRequest = {};
@@ -70,6 +72,8 @@ bool bleConfigNeedsBrandPreview() { return _bleNeedsBrandPreview; }
 void bleConfigClearBrandPreview() { _bleNeedsBrandPreview = false; }
 bool bleConfigNeedsGeneralUpdate() { return _bleNeedsGeneralUpdate; }
 void bleConfigClearGeneralUpdate() { _bleNeedsGeneralUpdate = false; }
+bool bleConfigNeedsLanguageUpdate() { return _bleNeedsLanguageUpdate; }
+void bleConfigClearLanguageUpdate() { _bleNeedsLanguageUpdate = false; }
 #ifdef ENABLE_MELODY
 bool bleConfigNeedsMelodyPlay()    { return _bleNeedsMelodyPlay; }
 void bleConfigClearMelodyPlay()    { _bleNeedsMelodyPlay = false; }
@@ -263,6 +267,7 @@ class GeneralCallbacks : public NimBLECharacteristicCallbacks {
         doc["quiz"] = config.isQuiz;
         doc["quizAS"] = config.isQuizAS;
         doc["refresh"] = config.refreshRate;
+        doc["lang"] = config.lang;
 
         String json;
         serializeJson(doc, json);
@@ -290,6 +295,14 @@ class GeneralCallbacks : public NimBLECharacteristicCallbacks {
         if (!doc["quiz"].isNull()) config.isQuiz = doc["quiz"];
         if (!doc["quizAS"].isNull()) config.isQuizAS = doc["quizAS"];
         if (!doc["refresh"].isNull()) config.refreshRate = doc["refresh"];
+        if (!doc["lang"].isNull()) {
+            String lang = doc["lang"].as<String>();
+            lang.toLowerCase();
+            if (isSupportedLanguage(lang) && lang != config.lang) {
+                config.lang = lang;
+                _bleNeedsLanguageUpdate = true;
+            }
+        }
 
         writeConfigurations();
         _bleNeedsGeneralUpdate = true;

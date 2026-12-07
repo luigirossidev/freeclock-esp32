@@ -17,7 +17,7 @@ public:
 
     String getQuoteText(DailyQuoteApiClient &dailyQuoteClient){
         String msg;
-        msg += QUOTE_TITLEMSG;
+        msg += tr->QUOTE_TITLEMSG;
         msg += ": " + dailyQuoteClient.getDailyQuote() + " ";
         
         return msg;
