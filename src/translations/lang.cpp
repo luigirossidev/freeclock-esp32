@@ -18,6 +18,8 @@ static const Strings STR_IT = {
     { "Domenica", "Lunedi'", "Martedi'", "Mercoledi'", "Giovedi'", "Venerdi'", "Sabato" },
     { "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
       "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre" },
+    "Sveglia",
+    "Sveglia posticipata di ",
 };
 
 // ==================== English ====================
@@ -38,6 +40,8 @@ static const Strings STR_EN = {
     { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" },
     { "January", "February", "March", "April", "May", "June",
       "July", "August", "September", "October", "November", "December" },
+    "Alarm",
+    "Alarm snoozed for ",
 };
 
 // ==================== Espanol ====================
@@ -58,6 +62,8 @@ static const Strings STR_ES = {
     { "Domingo", "Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado" },
     { "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
       "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre" },
+    "Alarma",
+    "Alarma pospuesta ",
 };
 
 static const Strings* const LANGUAGES[] = { &STR_IT, &STR_EN, &STR_ES };

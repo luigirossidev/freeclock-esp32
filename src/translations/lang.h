@@ -26,6 +26,10 @@ struct Strings {
     // Calendar
     const char* DAYS[7];              // Sunday first (TimeLib weekday() 1..7)
     const char* MONTHS[12];           // January first
+
+    // Alarms
+    const char* ALARM_TITLEMSG;       // shown with the time when the alarm has no message
+    const char* ALARM_SNOOZEDMSG;     // followed by the snooze minutes
 };
 
 // Currently active strings (never null: defaults to Italian)

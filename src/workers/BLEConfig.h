@@ -13,6 +13,7 @@
 
 #include <NimBLEDevice.h>
 #include <ArduinoJson.h>
+#include <TimeLib.h>
 #include <WiFi.h>
 #include <vector>
 #include <esp_mac.h>
@@ -38,6 +39,13 @@
 #ifdef ENABLE_MELODY
 #define CHAR_MELODY_UUID          "FC0000C0-1234-5678-9ABC-DEFF0EEC10C0"
 #include "workers/MelodyPlayer.h"
+#define MELODY_PAGE_SIZE          10
+static int8_t _melodyListPage = -1;   // -1 = legacy full list (old apps); set by {"page":n}
+#endif
+#ifdef ENABLE_ALARMS
+#define CHAR_ALARM_UUID           "FC0000D0-1234-5678-9ABC-DEFF0EEC10C0"
+#include "workers/AlarmManager.h"
+static uint8_t _alarmReadCursor = 0;  // k-th alarm returned by the next read; set by {"get":k}
 #endif
 
 // State flags
@@ -524,6 +532,10 @@ void bleUpdateStatus() {
     doc["ip"] = WiFi.localIP().toString();
     doc["heap"] = ESP.getFreeHeap();
     doc["ssid"] = config.WIFI_SSID;
+    doc["timeOk"] = (year() >= 2024);  // clock synced: alarms can ring
+    #ifdef ENABLE_ALARMS
+    doc["alarmMax"] = ALARM_MAX;       // feature flag for the app
+    #endif
 
     String json;
     serializeJson(doc, json);
@@ -536,6 +548,9 @@ void bleUpdateStatus() {
 #ifdef ENABLE_MELODY
 class MelodyCallbacks : public NimBLECharacteristicCallbacks {
     // READ → JSON list: {"m":[{"i":0,"n":"Asa Branca"},...]}
+    // The full list exceeds the 512-byte BLE attribute limit: new apps write {"page":n}
+    // first and get {"m":[...],"p":n,"pc":pages}. Without it the legacy full list is
+    // returned (truncated), so old apps keep using their built-in list.
     void onRead(NimBLECharacteristic* pChar, NimBLEConnInfo& connInfo) override {
         if (!_authenticated) {
             pChar->setValue("{\"err\":\"auth\"}");
@@ -543,7 +558,14 @@ class MelodyCallbacks : public NimBLECharacteristicCallbacks {
         }
         JsonDocument doc;
         JsonArray arr = doc["m"].to<JsonArray>();
-        for (uint8_t i = 0; i < MELODY_COUNT; i++) {
+        uint8_t from = 0, to = MELODY_COUNT;
+        if (_melodyListPage >= 0) {
+            from = _melodyListPage * MELODY_PAGE_SIZE;
+            to = min<uint16_t>(MELODY_COUNT, from + MELODY_PAGE_SIZE);
+            doc["p"] = _melodyListPage;
+            doc["pc"] = (MELODY_COUNT + MELODY_PAGE_SIZE - 1) / MELODY_PAGE_SIZE;
+        }
+        for (uint8_t i = from; i < to; i++) {
             MelodyInfo info;
             memcpy_P(&info, &MELODY_LIST[i], sizeof(MelodyInfo));
             JsonObject o = arr.add<JsonObject>();
@@ -561,6 +583,13 @@ class MelodyCallbacks : public NimBLECharacteristicCallbacks {
         std::string val = pChar->getValue();
         JsonDocument doc;
         if (deserializeJson(doc, val.c_str()) != DeserializationError::Ok) return;
+
+        // Select the page returned by the next read
+        if (!doc["page"].isNull()) {
+            int page = doc["page"] | 0;
+            _melodyListPage = (page < 0) ? -1 : page;
+            return;
+        }
 
         uint8_t id  = doc["id"]  | 0;
         uint16_t rep = doc["rep"] | 1;
@@ -581,11 +610,58 @@ class MelodyCallbacks : public NimBLECharacteristicCallbacks {
 };
 #endif
 
+// ==================== Alarm Callbacks ====================
+//   READ  → {"max":10,"n":<count>,"k":<k>,"a":{id,on,h,m,d,mel,snz,msg}}   (a = null if none)
+//   WRITE → {"get":k}                     select the k-th alarm for the next read
+//           {"set":{"id":-1|id,"on":true,"h":7,"m":30,"d":62,"mel":3,"snz":false,"msg":""}}
+//           {"del":id}
+//   days "d": bit 0 = Sunday ... bit 6 = Saturday, 0 = once
+
+#ifdef ENABLE_ALARMS
+class AlarmCallbacks : public NimBLECharacteristicCallbacks {
+    void onRead(NimBLECharacteristic* pChar, NimBLEConnInfo& connInfo) override {
+        if (!_authenticated) { pChar->setValue("{\"err\":\"auth\"}"); return; }
+        JsonDocument doc;
+        doc["max"] = ALARM_MAX;
+        doc["n"] = alarmCount();
+        doc["k"] = _alarmReadCursor;
+        JsonObject a = doc["a"].to<JsonObject>();
+        if (!alarmToJson(_alarmReadCursor, a)) doc["a"] = nullptr;
+        String json;
+        serializeJson(doc, json);
+        pChar->setValue(json.c_str());
+    }
+
+    void onWrite(NimBLECharacteristic* pChar, NimBLEConnInfo& connInfo) override {
+        if (!_authenticated) return;
+        std::string val = pChar->getValue();
+        JsonDocument doc;
+        if (deserializeJson(doc, val.c_str())) return;
+
+        if (!doc["get"].isNull()) {
+            _alarmReadCursor = doc["get"] | 0;
+        } else if (!doc["set"].isNull()) {
+            int id = alarmSet(doc["set"].as<JsonObjectConst>());
+            Serial.println("BLE: alarm set -> " + String(id));
+        } else if (!doc["del"].isNull()) {
+            alarmDelete(doc["del"] | -1);
+            Serial.println("BLE: alarm deleted");
+        }
+    }
+};
+#endif
+
 // ==================== Server Callbacks ====================
 
 class ServerCallbacks : public NimBLEServerCallbacks {
     void onConnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo) override {
         _bleMtu = connInfo.getMTU();
+        #ifdef ENABLE_MELODY
+        _melodyListPage = -1;
+        #endif
+        #ifdef ENABLE_ALARMS
+        _alarmReadCursor = 0;
+        #endif
         Serial.println("BLE: Client connected, MTU " + String(_bleMtu));
     }
 
@@ -715,6 +791,15 @@ void bleConfigInit() {
         NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE
     );
     melodyChar->setCallbacks(new MelodyCallbacks());
+    #endif
+
+    // Alarms (read k-th alarm + write get/set/del)
+    #ifdef ENABLE_ALARMS
+    NimBLECharacteristic* alarmChar = pService->createCharacteristic(
+        CHAR_ALARM_UUID,
+        NIMBLE_PROPERTY::READ | NIMBLE_PROPERTY::WRITE
+    );
+    alarmChar->setCallbacks(new AlarmCallbacks());
     #endif
 
     pService->start();

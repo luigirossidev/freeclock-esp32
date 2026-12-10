@@ -59,6 +59,91 @@ bool _initTaskCreated = false;
 bool _bootInitApplied = false;
 
 void checkDisplay();
+
+#ifdef ENABLE_ALARMS
+// ==================== Alarms ====================
+// The melody task plays the alarm and reads the button; the main loop starts the
+// ring, wakes the display in night mode and handles snooze when the ring ends.
+bool     _alarmRinging = false;
+int8_t   _alarmRingIdx = -1;
+uint32_t _alarmRingSeq = 0;
+bool     _alarmButtonLock = false;          // swallow button events until released after a ring
+unsigned long _alarmButtonReleasedAt = 0;
+unsigned long _alarmLastCheck = 0;
+
+void alarmStartRing(const AlarmRing& ring) {
+    String msg = strlen(ring.msg) > 0
+        ? String(ring.msg)
+        : String(tr->ALARM_TITLEMSG) + " " + TimeFormat::zeroPad(ring.hour) + ":" + TimeFormat::zeroPad(ring.minute);
+
+    MelodyRequest req = {};
+    req.melodyId      = ring.melody;
+    strlcpy(req.message, msg.c_str(), sizeof(req.message));
+    req.maxDurationMs = ALARM_RING_MAX_MS;
+    req.buttonMode    = ring.snooze ? MELODY_BTN_SNOOZE : MELODY_BTN_STOP;
+    req.seq           = ++_alarmRingSeq;
+
+    if (melodyPlayerIsActive()) _melodyAbort = true;  // the alarm wins over the jukebox
+    xQueueOverwrite(_melodyQueue, &req);
+
+    _alarmRinging = true;
+    _alarmRingIdx = ring.idx;
+    _alarmButtonLock = true;
+    _alarmButtonReleasedAt = 0;
+
+    // Show the message right away (the task sets the same values when it starts)
+    PDisplay.melodyMessage = msg;
+    PDisplay.displayMode = 20;
+    P.displayReset(0);
+    if (!displayOn) P.displayShutdown(false);  // night mode: wake the display
+
+    Serial.println("Alarm " + String(ring.idx) + " ringing" + (ring.snooze ? " (snooze enabled)" : ""));
+}
+
+void alarmLoop() {
+    // Ring finished (button or 30-minute timeout)
+    if (_alarmRinging && _melodyDoneSeq == _alarmRingSeq) {
+        _alarmRinging = false;
+        uint8_t reason = _melodyEndReason;
+        if (reason == MELODY_END_SNOOZE) {
+            alarmSnooze(_alarmRingIdx);
+            PDisplay.okMessage = String(tr->ALARM_SNOOZEDMSG) + String(ALARM_SNOOZE_MINUTES) + " min";
+            PDisplay.displayMode = 98;
+        } else {
+            alarmClearSnooze();
+            PDisplay.displayMode = 1;
+        }
+        P.displayReset(0);
+        if (!displayOn) P.displayShutdown(true);  // back to night mode
+        Serial.println("Alarm ended, reason " + String(reason));
+    }
+
+    // Release the button only after it has been up for a while (covers the debounce)
+    if (_alarmButtonLock && !_alarmRinging) {
+        if (digitalRead(BUTTON_PIN) == LOW) {
+            _alarmButtonReleasedAt = 0;
+        } else if (_alarmButtonReleasedAt == 0) {
+            _alarmButtonReleasedAt = millis();
+        } else if (millis() - _alarmButtonReleasedAt > 300) {
+            _alarmButtonLock = false;
+        }
+    }
+
+    if (_alarmRinging || millis() - _alarmLastCheck < 1000) return;
+    _alarmLastCheck = millis();
+
+    AlarmRing ring = alarmCheckDue();  // returns nothing if the clock is not valid
+    if (ring.idx >= 0) alarmStartRing(ring);
+}
+#endif
+
+inline bool alarmIsRinging() {
+    #ifdef ENABLE_ALARMS
+    return _alarmRinging;
+    #else
+    return false;
+    #endif
+}
 void initNtpTime();
 bool connectToWiFi();
 
@@ -153,6 +238,9 @@ void setup()
         Serial.println("Unknown language '" + config.lang + "', using default");
         config.lang = default_LANGUAGE;
     }
+    #ifdef ENABLE_ALARMS
+        alarmInit();  // before BLE: the alarm characteristic reads them
+    #endif
 
     // Set services based on memory configuration
     weatherClient.setApiKey(config.WAPIKEY);
@@ -320,8 +408,12 @@ void loop() {
         if (bleConfigNeedsMelodyPlay()) {
             MelodyRequest req = bleConfigGetMelody();
             bleConfigClearMelodyPlay();
-            xQueueOverwrite(_melodyQueue, &req);
+            if (!alarmIsRinging()) xQueueOverwrite(_melodyQueue, &req);  // ignored while an alarm rings
         }
+        #endif
+
+        #ifdef ENABLE_ALARMS
+        alarmLoop();
         #endif
 
         // Periodically update BLE status (every 10 seconds)
@@ -332,6 +424,12 @@ void loop() {
 
         // Handle physical button (always, even without WiFi)
         buttonLoop(buttonPressed, pinRequested);
+        #ifdef ENABLE_ALARMS
+        if (_alarmButtonLock) {  // the alarm owns the button while ringing
+            buttonPressed = false;
+            pinRequested = false;
+        }
+        #endif
         if (pinRequested) {
             PDisplay.showPinRequested = true;
             PDisplay.blePinMessage = String(bleGetPinCode());
@@ -344,7 +442,7 @@ void loop() {
 
             if (displayOn){
 
-                if ((getMinutesFromLastRefresh(lastEpoch) >= config.refreshRate) || lastEpoch == 0) {
+                if (((getMinutesFromLastRefresh(lastEpoch) >= config.refreshRate) || lastEpoch == 0) && !alarmIsRinging()) {
                     // Weather and Time from API
                     weatherAndTime.getWeatherAndTimeData(weatherClient, firstEpoch, lastEpoch);
                     if (config.isNews){
@@ -409,7 +507,7 @@ void loop() {
             PDisplay.displayLoop(P, buttonPressed);
         } else {
             // Senza WiFi: mostra solo il messaggio di connessione (BLE PIN)
-            if (PDisplay.displayMode != 10) {
+            if (PDisplay.displayMode != 10 && !alarmIsRinging()) {
                 PDisplay.displayMode = 10;
                 P.displayReset(0);
             }
@@ -444,7 +542,7 @@ void checkDisplay() {
     Debug.println("Time to turn display off: " + currentTime);
     displayOn = false;
     displayOffEpoch = lastEpoch;
-    // MD PAROLA Display: shutdown display hardware
-    P.displayShutdown(true);
+    // MD PAROLA Display: shutdown display hardware (after the ring if an alarm is ringing)
+    if (!alarmIsRinging()) P.displayShutdown(true);
   }
 }

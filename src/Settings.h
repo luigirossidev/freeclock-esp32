@@ -12,8 +12,8 @@
 #pragma once
 #include <Arduino.h>
 
-const char FIRMWARE_VERSION[] = "2.1.0";     // Version showed in mobile app
-const int  FIRMWARE_CODE      = 13;           // Integer for OTA (increment in each version)
+const char FIRMWARE_VERSION[] = "2.2.0";     // Version showed in mobile app
+const int  FIRMWARE_CODE      = 14;           // Integer for OTA (increment in each version)
 
 boolean SERIALDEBUG_ENABLED = true;         // Enable messages on serial monitor
 
@@ -53,6 +53,17 @@ boolean SERIALDEBUG_ENABLED = true;         // Enable messages on serial monitor
     #ifdef ENABLE_SOUND
         #define ENABLE_MELODY
     #endif
+
+// Alarms (require ENABLE_MELODY)
+    #ifdef ENABLE_MELODY
+        #define ENABLE_ALARMS
+    #endif
+    #define ALARM_MAX               10                              // max number of alarms
+    #define ALARM_MSG_MAX           48                              // max message length (chars)
+    const unsigned long ALARM_RING_MAX_MS   = 30UL * 60UL * 1000UL; // melody loops for at most 30 minutes
+    const unsigned long ALARM_STOP_PRESS_MS = 2000;                 // with snooze enabled: hold 2s to stop
+    const int ALARM_SNOOZE_MINUTES          = 9;
+    const int ALARM_SNOOZE_MAX_COUNT        = 3;                    // after 3 snoozes the button just stops
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////// GENERAL
     boolean default_ENABLE_CLOCK = true;
