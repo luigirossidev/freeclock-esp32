@@ -533,6 +533,9 @@ void bleUpdateStatus() {
     doc["heap"] = ESP.getFreeHeap();
     doc["ssid"] = config.WIFI_SSID;
     doc["timeOk"] = (year() >= 2024);  // clock synced: alarms can ring
+    #ifdef ENABLE_MELODY
+    doc["melodyPage"] = MELODY_PAGE_SIZE;  // melody list readable in pages ({"page":n})
+    #endif
     #ifdef ENABLE_ALARMS
     doc["alarmMax"] = ALARM_MAX;       // feature flag for the app
     #endif
