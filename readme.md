@@ -159,6 +159,10 @@ Configure and manage your FreeClock with the **FreeClock Mobile** app:
 <a href="https://play.google.com/store/apps/details?id=net.luigirossi.freeclock">
   <img alt="Get it on Google Play" src="https://upload.wikimedia.org/wikipedia/commons/7/78/Google_Play_Store_badge_EN.svg" height="50">
 </a>
+&nbsp;&nbsp;
+<a href="https://apps.apple.com/app/id6780427119">
+  <img alt="Download on the App Store" src="https://upload.wikimedia.org/wikipedia/commons/3/3c/Download_on_the_App_Store_Badge.svg" height="50">
+</a>
 
 Source code: [freeclock-mobile](https://github.com/luigirossidev/freeclock-mobile)
 
