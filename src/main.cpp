@@ -408,7 +408,10 @@ void loop() {
         if (bleConfigNeedsMelodyPlay()) {
             MelodyRequest req = bleConfigGetMelody();
             bleConfigClearMelodyPlay();
-            if (!alarmIsRinging()) xQueueOverwrite(_melodyQueue, &req);  // ignored while an alarm rings
+            if (!alarmIsRinging()) {  // ignored while an alarm rings
+                if (melodyPlayerIsActive()) melodyPlayerAbort();  // the new melody replaces the current one
+                xQueueOverwrite(_melodyQueue, &req);
+            }
         }
         #endif
 
